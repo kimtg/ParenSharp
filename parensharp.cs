@@ -42,7 +42,7 @@ namespace ParenSharp
                 paren p = new paren();
                 try
                 {
-                    string code = System.IO.File.ReadAllBytes(fileName).ToString();
+                    string code = System.IO.File.ReadAllText(fileName);
                     p.eval_string(code);
                 }
                 catch (Exception e)

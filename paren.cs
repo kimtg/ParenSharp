@@ -6,7 +6,7 @@ using System.Reflection;
 
 namespace ParenSharp {
     public class paren {
-        internal const string VERSION = "0.1";
+        internal const string VERSION = "0.1.1";
         internal paren() {
             init();
         }
