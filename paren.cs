@@ -6,14 +6,13 @@ using System.Reflection;
 
 namespace ParenSharp {
     public class paren {
-        internal const string VERSION = "0.1.1";
+        internal const string VERSION = "0.1.2";
         internal paren() {
             init();
         }
 
         internal class node : ICloneable {
             internal object value;
-            internal bool isData;
             internal Type clazz = null; // type hint
 
             internal node() {
@@ -23,7 +22,6 @@ namespace ParenSharp {
             }
             public object Clone() {
                 node r = new node(this.value);
-                r.isData = this.isData;
                 r.clazz = this.clazz;
                 return r;
             }
@@ -137,6 +135,10 @@ namespace ParenSharp {
                         return null;
                     }
                 }
+            }
+
+            internal node set(string name, node v) {
+                return env[name] = v;
             }
         }
 
@@ -270,75 +272,7 @@ namespace ParenSharp {
             return (new parser(tokenize(s))).parse();
         }
 
-        internal enum builtin {
-            PLUS,
-            MINUS,
-            MUL,
-            DIV,
-            CARET,
-            PERCENT,
-            SQRT,
-            INC,
-            DEC,
-            PLUSPLUS,
-            MINUSMINUS,
-            FLOOR,
-            CEIL,
-            LN,
-            LOG10,
-            E,
-            PI,
-            RAND,
-            EQ,
-            EQEQ,
-            NOTEQ,
-            LT,
-            GT,
-            LTE,
-            GTE,
-            ANDAND,
-            OROR,
-            NOT,
-            IF,
-            WHEN,
-            FOR,
-            WHILE,
-            STRLEN,
-            STRCAT,
-            CHAR_AT,
-            CHR,
-            INT,
-            DOUBLE,
-            STRING,
-            READ_STRING,
-            TYPE,
-            SET,
-            EVAL,
-            QUOTE,
-            FN,
-            LIST,
-            APPLY,
-            FOLD,
-            MAP,
-            FILTER,
-            RANGE,
-            NTH,
-            LENGTH,
-            BEGIN,
-            DOT,
-            DOTGET,
-            DOTSET,
-            NEW,
-            PR,
-            PRN,
-            EXIT,
-            SYSTEM,
-            CONS,
-            LONG,
-            NULLP,
-            CAST,
-            DEFMACRO
-        }
+        internal enum builtin { PLUS, MINUS, MUL, DIV, CARET, PERCENT, SQRT, INC, DEC, PLUSPLUS, MINUSMINUS, FLOOR, CEIL, LN, LOG10, E, PI, RAND, EQ, EQEQ, NOTEQ, LT, GT, LTE, GTE, ANDAND, OROR, NOT, IF, WHEN, FOR, WHILE, STRLEN, STRCAT, CHAR_AT, CHR, INT, DOUBLE, STRING, READ_STRING, TYPE, SET, EVAL, QUOTE, FN, LIST, APPLY, FOLD, MAP, FILTER, RANGE, NTH, LENGTH, BEGIN, DOT, DOTGET, DOTSET, NEW, PR, PRN, EXIT, SYSTEM, CONS, LONG, NULLP, CAST, DEFMACRO }
 
         internal environment global_env = new environment(); // variables. compile-time
 
@@ -490,158 +424,25 @@ namespace ParenSharp {
             }
         }
 
-        internal node compile(node n, environment env) {
-            if (n.value is symbol) {
-                symbol sym = (symbol)n.value;
-                node found = env.get(sym.name);
-                if (found != null) { // variable
-                    found.isData = true;
-                    return found;
-                }
-                else {
-                    return n;
-                    //                System.err.println("Unknown variable: [" + sym.name + "]");
-                    //                return node_null;
-                }
-            }
-            else if (n.value is List<node>) { // function (FUNCTION ARGUMENT ..)
-                if (n.isData) {
-                    return n;
-                }
+        internal node compile(node n) {
+            if (n.value is List<node>) { // function (FUNCTION ARGUMENT ..)
                 List<node> nArrayList = n.arrayListValue();
                 if (nArrayList.Count == 0) {
                     return node_null;
                 }
-                node func = compile(nArrayList[0], env);
-                builtin foundBuiltin;
-                if (func.value is builtin) { // special forms regarding symbol
-                    foundBuiltin = (builtin)func.value;
-                    switch (foundBuiltin) {
-                        case paren.builtin.SET: { // (set SYMBOL VALUE)
-                                node symbol;
-                                string name = ((symbol)nArrayList[1].value).name;
-                                node found = env.get(name);
-                                if (found != null) { // variable
-                                    symbol = found;
-                                }
-                                else {
-                                    symbol = new node();
-                                    env.env[name] = symbol;
-                                }
-                                List<node> r = new List<node>();
-                                r.Add(func);
-                                r.Add(symbol);
-                                r.Add(compile(nArrayList[2], env));
-                                return new node(r);
-                            }
-                        case paren.builtin.FOR: { // (for SYMBOL START END STEP EXPR ..)
-                                node symbol;
-                                string name = ((symbol)nArrayList[1].value).name;
-                                node found = env.get(name);
-                                if (found != null) { // variable
-                                    symbol = found;
-                                }
-                                else {
-                                    symbol = new node();
-                                    env.env[name] = symbol;
-                                }
-                                List<node> r = new List<node>();
-                                r.Add(func);
-                                r.Add(symbol);
-                                int len = nArrayList.Count;
-                                for (int i = 2; i < len; i++) {
-                                    r.Add(compile(nArrayList[i], env));
-                                }
-                                return new node(r);
-                            }
-                        case paren.builtin.FN: {
-                                // anonymous function. lexical scoping
-                                // (fn (ARGUMENT ..) BODY ..)                    
-                                environment local_env = new environment(env);
-                                List<node> r = new List<node>();
-                                r.Add(func);
-
-                                for (int i = 1; i < nArrayList.Count; i++) {
-                                    r.Add(nArrayList[i]);
-                                }
-                                return new node(new fn(r, local_env));
-                            }
-                        case paren.builtin.QUOTE: {
-                                List<node> r = new List<node>();
-                                r.Add(func);
-                                int len = nArrayList.Count;
-                                for (int i = 1; i < len; i++) {
-                                    r.Add(nArrayList[i]);
-                                }
-                                return new node(r);
-                            }
-                        case paren.builtin.DOT: {
-                                List<node> r = new List<node>();
-                                r.Add(func);
-                                int len = nArrayList.Count;
-                                for (int i = 1; i < len; i++) {
-                                    if (i == 2) {
-                                        r.Add(nArrayList[i]);
-                                    }
-                                    else {
-                                        r.Add(compile(nArrayList[i], env));
-                                    }
-                                }
-                                return new node(r);
-                            }
-                        case paren.builtin.DOTGET:
-                        case paren.builtin.DOTSET:
-                            {
-                                List<node> r = new List<node>();
-                                r.Add(func);
-                                int len = nArrayList.Count;
-                                for (int i = 1; i < len; i++) {
-                                    if (i <= 2) {
-                                        r.Add(nArrayList[i]);
-                                    }
-                                    else {
-                                        r.Add(compile(nArrayList[i], env));
-                                    }
-                                }
-                                return new node(r);
-                            }
-                        case paren.builtin.NEW: {
-                                List<node> r = new List<node>();
-                                r.Add(func);
-                                int len = nArrayList.Count;
-                                for (int i = 1; i < len; i++) {
-                                    if (i == 1) {
-                                        r.Add(nArrayList[i]);
-                                    }
-                                    else {
-                                        r.Add(compile(nArrayList[i], env));
-                                    }
-                                }
-                                return new node(r);
-                            }
-                        case paren.builtin.DEFMACRO: { // (defmacro add (a b) (+ a b)) ; define macro
-                                macros[nArrayList[1].stringValue()] = new node[] { nArrayList[2], nArrayList[3] };
-                                return node_null;
-                            }
-                        default: {
-                                List<node> r = new List<node>();
-                                r.Add(func);
-                                int len = nArrayList.Count;
-                                for (int i = 1; i < len; i++) {
-                                    r.Add(compile(nArrayList[i], env));
-                                }
-                                return new node(r);
-                            }
-                    } // end switch(found)
-                }
-                else {
+                node func = compile(nArrayList[0]);
+                if (func.value is symbol && func.ToString() == "defmacro") {
+                    // (defmacro add (a b) (+ a b)) ; define macro
+                    macros[nArrayList[1].stringValue()] = new node[] { nArrayList[2], nArrayList[3] };
+                    return node_null;
+                } else {
                     if (macros.ContainsKey(nArrayList[0].stringValue())) { // compile macro
-                        return compile(macroexpand(n), env);
+                        return compile(macroexpand(n));
                     }
                     else {
                         List<node> r = new List<node>();
                         foreach (node n2 in nArrayList) {
-                            r.Add(compile(n2, env));
+                            r.Add(compile(n2));
                         }
                         return new node(r);
                     }
@@ -652,16 +453,21 @@ namespace ParenSharp {
             }
         }
 
-        internal node eval(node n) {
-            if (n.value is List<node>) { // function (FUNCTION ARGUMENT ..)
-                if (n.isData) {
-                    return (node)n.Clone();
-                }
+        internal node eval(node n, environment env) {
+    	    if (n.value is symbol) {
+    		    node r = env.get(n.ToString());
+    		    if (r == null) {
+                    Console.Error.WriteLine("Unknown variable: " + n.ToString());
+    			    return node_null;
+    		    }
+    		    return r;
+    	    }
+            else if (n.value is List<node>) { // function (FUNCTION ARGUMENT ..)
                 List<node> nArrayList = n.arrayListValue();
                 if (nArrayList.Count == 0) {
                     return node_null;
                 }
-                node func = eval(nArrayList[0]);
+                node func = eval(nArrayList[0], env);
                 builtin foundBuiltin;
                 if (func.value is builtin) {
                     foundBuiltin = (builtin)func.value;
@@ -671,25 +477,25 @@ namespace ParenSharp {
                                 if (len <= 1) {
                                     return node_0;
                                 }
-                                node first = eval(nArrayList[1]);
+                                node first = eval(nArrayList[1], env);
                                 if (first.value is int) {
                                     int acc = first.intValue();
                                     for (int i = 2; i < len; i++) {
-                                        acc += eval(nArrayList[i]).intValue();
+                                        acc += eval(nArrayList[i], env).intValue();
                                     }
                                     return new node(acc);
                                 }
                                 else if (first.value is long) {
                                     long acc = first.longValue();
                                     for (int i = 2; i < len; i++) {
-                                        acc += eval(nArrayList[i]).longValue();
+                                        acc += eval(nArrayList[i], env).longValue();
                                     }
                                     return new node(acc);
                                 }
                                 else {
                                     double acc = first.doubleValue();
                                     for (int i = 2; i < len; i++) {
-                                        acc += eval(nArrayList[i]).doubleValue();
+                                        acc += eval(nArrayList[i], env).doubleValue();
                                     }
                                     return new node(acc);
                                 }
@@ -699,25 +505,25 @@ namespace ParenSharp {
                                 if (len <= 1) {
                                     return node_0;
                                 }
-                                node first = eval(nArrayList[1]);
+                                node first = eval(nArrayList[1], env);
                                 if (first.value is int) {
                                     int acc = (int)first;
                                     for (int i = 2; i < len; i++) {
-                                        acc -= (int)eval(nArrayList[i]);
+                                        acc -= (int)eval(nArrayList[i], env);
                                     }
                                     return new node(acc);
                                 }
                                 else if (first.value is long) {
                                     long acc = (long)first;
                                     for (int i = 2; i < len; i++) {
-                                        acc -= (long)eval(nArrayList[i]);
+                                        acc -= (long)eval(nArrayList[i], env);
                                     }
                                     return new node(acc);
                                 }
                                 else {
                                     double acc = (double)first;
                                     for (int i = 2; i < len; i++) {
-                                        acc -= (double)eval(nArrayList[i]);
+                                        acc -= (double)eval(nArrayList[i], env);
                                     }
                                     return new node(acc);
                                 }
@@ -727,25 +533,25 @@ namespace ParenSharp {
                                 if (len <= 1) {
                                     return node_1;
                                 }
-                                node first = eval(nArrayList[1]);
+                                node first = eval(nArrayList[1], env);
                                 if (first.value is int) {
                                     int acc = (int)first;
                                     for (int i = 2; i < len; i++) {
-                                        acc *= (int)eval(nArrayList[i]);
+                                        acc *= (int)eval(nArrayList[i], env);
                                     }
                                     return new node(acc);
                                 }
                                 else if (first.value is long) {
                                     long acc = (long)first;
                                     for (int i = 2; i < len; i++) {
-                                        acc *= (long)eval(nArrayList[i]);
+                                        acc *= (long)eval(nArrayList[i], env);
                                     }
                                     return new node(acc);
                                 }
                                 else {
                                     double acc = (double)first;
                                     for (int i = 2; i < len; i++) {
-                                        acc *= (double)eval(nArrayList[i]);
+                                        acc *= (double)eval(nArrayList[i], env);
                                     }
                                     return new node(acc);
                                 }
@@ -755,44 +561,44 @@ namespace ParenSharp {
                                 if (len <= 1) {
                                     return node_1;
                                 }
-                                node first = eval(nArrayList[1]);
+                                node first = eval(nArrayList[1], env);
                                 if (first.value is int) {
                                     int acc = (int)first;
                                     for (int i = 2; i < len; i++) {
-                                        acc /= (int)eval(nArrayList[i]);
+                                        acc /= (int)eval(nArrayList[i], env);
                                     }
                                     return new node(acc);
                                 }
                                 else if (first.value is long) {
                                     long acc = (long)first;
                                     for (int i = 2; i < len; i++) {
-                                        acc /= (long)eval(nArrayList[i]);
+                                        acc /= (long)eval(nArrayList[i], env);
                                     }
                                     return new node(acc);
                                 }
                                 else {
                                     double acc = (double)first;
                                     for (int i = 2; i < len; i++) {
-                                        acc /= (double)eval(nArrayList[i]);
+                                        acc /= (double)eval(nArrayList[i], env);
                                     }
                                     return new node(acc);
                                 }
                             }
                         case paren.builtin.CARET: { // (^ BASE EXPONENT)
-                                return new node(Math.Pow((double)eval(nArrayList[1]), (double)eval(nArrayList[2])));
+                            return new node(Math.Pow((double)eval(nArrayList[1], env), (double)eval(nArrayList[2], env)));
                             }
                         case paren.builtin.PERCENT: { // (% DIVIDEND DIVISOR)
-                                return new node((int)eval(nArrayList[1]) % (int)eval(nArrayList[2]));
+                            return new node((int)eval(nArrayList[1], env) % (int)eval(nArrayList[2], env));
                             }
                         case paren.builtin.SQRT: { // (sqrt X)
-                                return new node(Math.Sqrt((double)eval(nArrayList[1])));
+                            return new node(Math.Sqrt((double)eval(nArrayList[1], env)));
                             }
                         case paren.builtin.INC: { // (inc X)
                                 int len = nArrayList.Count;
                                 if (len <= 1) {
                                     return node_0;
                                 }
-                                node first = eval(nArrayList[1]);
+                                node first = eval(nArrayList[1], env);
                                 if (first.value is int) {
                                     return new node((int)first + 1);
                                 }
@@ -808,7 +614,7 @@ namespace ParenSharp {
                                 if (len <= 1) {
                                     return node_0;
                                 }
-                                node first = eval(nArrayList[1]);
+                                node first = eval(nArrayList[1], env);
                                 if (first.value is int) {
                                     return new node((int)first - 1);
                                 }
@@ -824,7 +630,8 @@ namespace ParenSharp {
                                 if (len <= 1) {
                                     return node_0;
                                 }
-                                node n2 = nArrayList[1];
+                                //node n2 = nArrayList[1];
+                                node n2 = env.get(nArrayList[1].ToString());
                                 if (n2.value is int) {
                                     n2.value = (int)n2 + 1;
                                 }
@@ -841,7 +648,8 @@ namespace ParenSharp {
                                 if (len <= 1) {
                                     return node_0;
                                 }
-                                node n2 = nArrayList[1];
+                                //node n2 = nArrayList[1];
+                                node n2 = env.get(nArrayList[1].ToString());
                                 if (n2.value is int) {
                                     n2.value = (int)n2 - 1;
                                 }
@@ -854,41 +662,42 @@ namespace ParenSharp {
                                 return n2;
                             }
                         case paren.builtin.FLOOR: { // (floor X)
-                                return new node(Math.Floor((double)eval(nArrayList[1])));
+                            return new node(Math.Floor((double)eval(nArrayList[1], env)));
                             }
                         case paren.builtin.CEIL: { // (ceil X)
-                                return new node(Math.Ceiling((double)eval(nArrayList[1])));
+                            return new node(Math.Ceiling((double)eval(nArrayList[1], env)));
                             }
                         case paren.builtin.LN: { // (ln X)
-                                return new node(Math.Log((double)eval(nArrayList[1])));
+                            return new node(Math.Log((double)eval(nArrayList[1], env)));
                             }
                         case paren.builtin.LOG10: { // (log10 X)
-                                return new node(Math.Log10((double)eval(nArrayList[1])));
+                            return new node(Math.Log10((double)eval(nArrayList[1], env)));
                             }
                         case paren.builtin.RAND: { // (rand)                                
                                 return new node(new Random().NextDouble());
                             }
                         case paren.builtin.SET: { // (set SYMBOL VALUE)
-                                node n2 = nArrayList[1];
-                                n2.value = eval(nArrayList[2]).value;
-                                return n2;
+                            node n2 = nArrayList[1];
+                            node v = eval(nArrayList[2], env);
+                            env.set(n2.ToString(), v);
+                            return v;
                             }
                         case paren.builtin.EQ: { // (= X ..) short-circuit, Object.equals()
-                                node first = eval(nArrayList[1]);
+                            node first = eval(nArrayList[1], env);
                                 object firstv = first.value;
                                 for (int i = 2; i < nArrayList.Count; i++) {
-                                    if (!eval(nArrayList[i]).value.Equals(firstv)) {
+                                    if (!eval(nArrayList[i], env).value.Equals(firstv)) {
                                         return node_false;
                                     }
                                 }
                                 return node_true;
                             }
                         case paren.builtin.EQEQ: { // (== X ..) short-circuit
-                                node first = eval(nArrayList[1]);
+                            node first = eval(nArrayList[1], env);
                                 if (first.value is int) {
                                     int firstv = (int)first;
                                     for (int i = 2; i < nArrayList.Count; i++) {
-                                        if ((int)eval(nArrayList[i]) != firstv) {
+                                        if ((int)eval(nArrayList[i], env) != firstv) {
                                             return node_false;
                                         }
                                     }
@@ -896,7 +705,7 @@ namespace ParenSharp {
                                 else if (first.value is long) {
                                     long firstv = (long)first;
                                     for (int i = 2; i < nArrayList.Count; i++) {
-                                        if ((long)eval(nArrayList[i]) != firstv) {
+                                        if ((long)eval(nArrayList[i], env) != firstv) {
                                             return node_false;
                                         }
                                     }
@@ -904,7 +713,7 @@ namespace ParenSharp {
                                 else {
                                     double firstv = (double)first;
                                     for (int i = 2; i < nArrayList.Count; i++) {
-                                        if ((double)eval(nArrayList[i]) != firstv) {
+                                        if ((double)eval(nArrayList[i], env) != firstv) {
                                             return node_false;
                                         }
                                     }
@@ -912,11 +721,11 @@ namespace ParenSharp {
                                 return node_true;
                             }
                         case paren.builtin.NOTEQ: { // (!= X ..) short-circuit
-                                node first = eval(nArrayList[1]);
+                            node first = eval(nArrayList[1], env);
                                 if (first.value is int) {
                                     int firstv = (int)first;
                                     for (int i = 2; i < nArrayList.Count; i++) {
-                                        if ((int)eval(nArrayList[i]) == firstv) {
+                                        if ((int)eval(nArrayList[i], env) == firstv) {
                                             return node_false;
                                         }
                                     }
@@ -924,7 +733,7 @@ namespace ParenSharp {
                                 else if (first.value is long) {
                                     long firstv = (long)first;
                                     for (int i = 2; i < nArrayList.Count; i++) {
-                                        if ((long)eval(nArrayList[i]) == firstv) {
+                                        if ((long)eval(nArrayList[i], env) == firstv) {
                                             return node_false;
                                         }
                                     }
@@ -932,7 +741,7 @@ namespace ParenSharp {
                                 else {
                                     double firstv = (double)first;
                                     for (int i = 2; i < nArrayList.Count; i++) {
-                                        if ((double)eval(nArrayList[i]) == firstv) {
+                                        if ((double)eval(nArrayList[i], env) == firstv) {
                                             return node_false;
                                         }
                                     }
@@ -940,8 +749,8 @@ namespace ParenSharp {
                                 return node_true;
                             }
                         case paren.builtin.LT: { // (< X Y)
-                                node first = eval(nArrayList[1]);
-                                node second = eval(nArrayList[2]);
+                            node first = eval(nArrayList[1], env);
+                            node second = eval(nArrayList[2], env);
                                 if (first.value is int) {
                                     return new node((int)first < (int)second);
                                 }
@@ -953,8 +762,8 @@ namespace ParenSharp {
                                 }
                             }
                         case paren.builtin.GT: { // (> X Y)
-                                node first = eval(nArrayList[1]);
-                                node second = eval(nArrayList[2]);
+                            node first = eval(nArrayList[1], env);
+                            node second = eval(nArrayList[2], env);
                                 if (first.value is int) {
                                     return new node((int)first > (int)second);
                                 }
@@ -966,8 +775,8 @@ namespace ParenSharp {
                                 }
                             }
                         case paren.builtin.LTE: { // (<= X Y)
-                                node first = eval(nArrayList[1]);
-                                node second = eval(nArrayList[2]);
+                            node first = eval(nArrayList[1], env);
+                            node second = eval(nArrayList[2], env);
                                 if (first.value is int) {
                                     return new node((int)first <= (int)second);
                                 }
@@ -979,8 +788,8 @@ namespace ParenSharp {
                                 }
                             }
                         case paren.builtin.GTE: { // (>= X Y)
-                                node first = eval(nArrayList[1]);
-                                node second = eval(nArrayList[2]);
+                            node first = eval(nArrayList[1], env);
+                            node second = eval(nArrayList[2], env);
                                 if (first.value is int) {
                                     return new node((int)first >= (int)second);
                                 }
@@ -993,7 +802,7 @@ namespace ParenSharp {
                             }
                         case paren.builtin.ANDAND: { // (&& X ..) short-circuit
                                 for (int i = 1; i < nArrayList.Count; i++) {
-                                    if (!(bool)eval(nArrayList[i])) {
+                                    if (!(bool)eval(nArrayList[i], env)) {
                                         return node_false;
                                     }
                                 }
@@ -1001,48 +810,49 @@ namespace ParenSharp {
                             }
                         case paren.builtin.OROR: { // (|| X ..) short-circuit
                                 for (int i = 1; i < nArrayList.Count; i++) {
-                                    if ((bool)eval(nArrayList[i])) {
+                                    if ((bool)eval(nArrayList[i], env)) {
                                         return node_true;
                                     }
                                 }
                                 return node_false;
                             }
                         case paren.builtin.NOT: { // (! X)
-                                return new node(!((bool)eval(nArrayList[1])));
+                            return new node(!((bool)eval(nArrayList[1], env)));
                             }
                         case paren.builtin.IF: { // (if CONDITION THEN_EXPR ELSE_EXPR)
                                 node cond = nArrayList[1];
-                                if ((bool)eval(cond)) {
-                                    return eval(nArrayList[2]);
+                                if ((bool)eval(cond, env)) {
+                                    return eval(nArrayList[2], env);
                                 }
                                 else {
-                                    return eval(nArrayList[3]);
+                                    return eval(nArrayList[3], env);
                                 }
                             }
                         case paren.builtin.WHEN: { // (when CONDITION EXPR ..)
                                 node cond = nArrayList[1];
-                                if ((bool)eval(cond)) {
+                                if ((bool)eval(cond, env)) {
                                     int len = nArrayList.Count;
                                     for (int i = 2; i < len - 1; i++) {
-                                        eval(nArrayList[i]);
+                                        eval(nArrayList[i], env);
                                     }
-                                    return eval(nArrayList[len - 1]); // returns last EXPR
+                                    return eval(nArrayList[len - 1], env); // returns last EXPR
                                 }
                                 return node_null;
                             }
                         case paren.builtin.FOR: { // (for SYMBOL START END STEP EXPR ..)
-                                node start = eval(nArrayList[2]);
+                            node start = eval(nArrayList[2], env);
                                 int len = nArrayList.Count;
                                 if (start.value is int) {
-                                    int last = (int)eval(nArrayList[3]);
-                                    int step = (int)eval(nArrayList[4]);
+                                    int last = (int)eval(nArrayList[3], env);
+                                    int step = (int)eval(nArrayList[4], env);
                                     int a = (int)start;
-                                    node na = nArrayList[1];
+                                    //node na = nArrayList[1];
+                                    node na = env.set(nArrayList[1].ToString(), new node(a));
                                     if (step >= 0) {
                                         for (; a <= last; a += step) {
                                             na.value = a;
                                             for (int i = 5; i < len; i++) {
-                                                eval(nArrayList[i]);
+                                                eval(nArrayList[i], env);
                                             }
                                         }
                                     }
@@ -1050,21 +860,21 @@ namespace ParenSharp {
                                         for (; a >= last; a += step) {
                                             na.value = a;
                                             for (int i = 5; i < len; i++) {
-                                                eval(nArrayList[i]);
+                                                eval(nArrayList[i], env);
                                             }
                                         }
                                     }
                                 }
                                 else if (start.value is long) {
-                                    long last = (long)eval(nArrayList[3]);
-                                    long step = (long)eval(nArrayList[4]);
+                                    long last = (long)eval(nArrayList[3], env);
+                                    long step = (long)eval(nArrayList[4], env);
                                     long a = (long)start;
-                                    node na = nArrayList[1];
+                                    node na = env.set(nArrayList[1].ToString(), new node(a));
                                     if (step >= 0) {
                                         for (; a <= last; a += step) {
                                             na.value = a;
                                             for (int i = 5; i < len; i++) {
-                                                eval(nArrayList[i]);
+                                                eval(nArrayList[i], env);
                                             }
                                         }
                                     }
@@ -1072,21 +882,21 @@ namespace ParenSharp {
                                         for (; a >= last; a += step) {
                                             na.value = a;
                                             for (int i = 5; i < len; i++) {
-                                                eval(nArrayList[i]);
+                                                eval(nArrayList[i], env);
                                             }
                                         }
                                     }
                                 }
                                 else {
-                                    double last = (double)eval(nArrayList[3]);
-                                    double step = (double)eval(nArrayList[4]);
+                                    double last = (double)eval(nArrayList[3], env);
+                                    double step = (double)eval(nArrayList[4], env);
                                     double a = (double)start;
-                                    node na = nArrayList[1];
+                                    node na = env.set(nArrayList[1].ToString(), new node(a));
                                     if (step >= 0) {
                                         for (; a <= last; a += step) {
                                             na.value = a;
                                             for (int i = 5; i < len; i++) {
-                                                eval(nArrayList[i]);
+                                                eval(nArrayList[i], env);
                                             }
                                         }
                                     }
@@ -1094,7 +904,7 @@ namespace ParenSharp {
                                         for (; a >= last; a += step) {
                                             na.value = a;
                                             for (int i = 5; i < len; i++) {
-                                                eval(nArrayList[i]);
+                                                eval(nArrayList[i], env);
                                             }
                                         }
                                     }
@@ -1104,84 +914,92 @@ namespace ParenSharp {
                         case paren.builtin.WHILE: { // (while CONDITION EXPR ..)
                                 node cond = nArrayList[1];
                                 int len = nArrayList.Count;
-                                while ((bool)eval(cond)) {
+                                while ((bool)eval(cond, env)) {
                                     for (int i = 2; i < len; i++) {
-                                        eval(nArrayList[i]);
+                                        eval(nArrayList[i], env);
                                     }
                                 }
                                 return node_null;
                             }
                         case paren.builtin.STRLEN: { // (strlen X)
-                                return new node(eval(nArrayList[1]).stringValue().Length);
+                            return new node(eval(nArrayList[1], env).stringValue().Length);
                             }
                         case paren.builtin.STRCAT: { // (strcat X ..)
                                 int len = nArrayList.Count;
                                 if (len <= 1) {
                                     return new node("");
                                 }
-                                node first = eval(nArrayList[1]);
+                                node first = eval(nArrayList[1], env);
                                 string acc = first.stringValue();
                                 for (int i = 2; i < nArrayList.Count; i++) {
-                                    acc += eval(nArrayList[i]).stringValue();
+                                    acc += eval(nArrayList[i], env).stringValue();
                                 }
                                 return new node(acc);
                             }
                         case paren.builtin.CHAR_AT: { // (char-at X POSITION)
-                                return new node((int)eval(nArrayList[1]).stringValue()[(int)eval(nArrayList[2])]);
+                            return new node((int)eval(nArrayList[1], env).stringValue()[(int)eval(nArrayList[2], env)]);
                             }
                         case paren.builtin.CHR: { // (chr X)
                                 char[] temp = new char[] { '\0' };
-                                temp[0] = (char)eval(nArrayList[1]);
+                                temp[0] = (char)eval(nArrayList[1], env);
                                 return new node(new string(temp));
                             }
                         case paren.builtin.STRING: { // (string X)
-                                return new node(eval(nArrayList[1]).stringValue());
+                            return new node(eval(nArrayList[1], env).stringValue());
                             }
                         case paren.builtin.DOUBLE: { // (double X)
-                                return new node((double)eval(nArrayList[1]));
+                            return new node((double)eval(nArrayList[1], env));
                             }
                         case paren.builtin.INT: { // (int X)
-                                return new node((int)eval(nArrayList[1]));
+                            return new node((int)eval(nArrayList[1], env));
                             }
                         case paren.builtin.LONG: { // (long X)
-                                return new node((long)eval(nArrayList[1]));
+                            return new node((long)eval(nArrayList[1], env));
                             }
                         case paren.builtin.READ_STRING: { // (read-string X)
-                                return new node(parse(eval(nArrayList[1]).stringValue())[0].value);
+                            return new node(parse(eval(nArrayList[1], env).stringValue())[0].value);
                             }
                         case paren.builtin.TYPE: { // (type X)
-                                return new node(eval(nArrayList[1]).type());
+                            return new node(eval(nArrayList[1], env).type());
                             }
                         case paren.builtin.EVAL: { // (eval X)
-                                return new node(eval(compile(eval(nArrayList[1]), global_env)).value);
+                                return eval(eval(nArrayList[1], env), env);
                             }
                         case paren.builtin.QUOTE: { // (quote X)
                                 return nArrayList[1];
                             }
                         case paren.builtin.FN: { // (fn (ARGUMENT ..) BODY) => lexical closure
-                                return n;
+                            // anonymous function. lexical scoping
+                            // (fn (ARGUMENT ..) BODY ..)                    
+                            List<node> r = new List<node>();
+                            r.Add(func);
+
+                            for (int i = 1; i < nArrayList.Count; i++) {
+                                r.Add(nArrayList[i]);
                             }
+                            return new node(new fn(r, env));
+                        }  
                         case paren.builtin.LIST: { // (list X ..)
                                 List<node> ret = new List<node>();
                                 for (int i = 1; i < nArrayList.Count; i++) {
-                                    ret.Add(eval(nArrayList[i]));
+                                    ret.Add(eval(nArrayList[i], env));
                                 }
                                 return new node(ret);
                             }
                         case paren.builtin.APPLY: { // (apply FUNC LIST)
                                 List<node> expr = new List<node>();
-                                node f = eval(nArrayList[1]);
+                                node f = eval(nArrayList[1], env);
                                 expr.Add(f);
-                                List<node> lst = eval(nArrayList[2]).arrayListValue();
+                                List<node> lst = eval(nArrayList[2], env).arrayListValue();
                                 for (int i = 0; i < lst.Count; i++) {
                                     expr.Add(lst[i]);
                                 }
-                                return eval(new node(expr));
+                                return eval(new node(expr), env);
                             }
                         case paren.builtin.FOLD: { // (fold FUNC LIST)
-                                node f = eval(nArrayList[1]);
-                                List<node> lst = eval(nArrayList[2]).arrayListValue();
-                                node acc = eval(lst[0]);
+                            node f = eval(nArrayList[1], env);
+                            List<node> lst = eval(nArrayList[2], env).arrayListValue();
+                            node acc = eval(lst[0], env);
                                 List<node> expr = new List<node>(); // (FUNC ITEM)
                                 expr.Add(f);
                                 expr.Add(null); // first argument
@@ -1189,26 +1007,26 @@ namespace ParenSharp {
                                 for (int i = 1; i < lst.Count; i++) {
                                     expr[1] = acc;
                                     expr[2] = lst[i];
-                                    acc = eval(new node(expr));
+                                    acc = eval(new node(expr), env);
                                 }
                                 return acc;
                             }
                         case paren.builtin.MAP: { // (map FUNC LIST)
-                                node f = eval(nArrayList[1]);
-                                List<node> lst = eval(nArrayList[2]).arrayListValue();
+                            node f = eval(nArrayList[1], env);
+                            List<node> lst = eval(nArrayList[2], env).arrayListValue();
                                 List<node> acc = new List<node>();
                                 List<node> expr = new List<node>(); // (FUNC ITEM)
                                 expr.Add(f);
                                 expr.Add(null);
                                 for (int i = 0; i < lst.Count; i++) {
                                     expr[1] = lst[i];
-                                    acc.Add(eval(new node(expr)));
+                                    acc.Add(eval(new node(expr), env));
                                 }
                                 return new node(acc);
                             }
                         case paren.builtin.FILTER: { // (filter FUNC LIST)
-                                node f = eval(nArrayList[1]);
-                                List<node> lst = eval(nArrayList[2]).arrayListValue();
+                            node f = eval(nArrayList[1], env);
+                            List<node> lst = eval(nArrayList[2], env).arrayListValue();
                                 List<node> acc = new List<node>();
                                 List<node> expr = new List<node>(); // (FUNC ITEM)
                                 expr.Add(f);
@@ -1216,7 +1034,7 @@ namespace ParenSharp {
                                 for (int i = 0; i < lst.Count; i++) {
                                     node item = lst[i];
                                     expr[1] = item;
-                                    node ret = eval(new node(expr));
+                                    node ret = eval(new node(expr), env);
                                     if ((bool)ret) {
                                         acc.Add(item);
                                     }
@@ -1224,12 +1042,12 @@ namespace ParenSharp {
                                 return new node(acc);
                             }
                         case paren.builtin.RANGE: { // (range START END STEP)
-                                node start = eval(nArrayList[1]);
+                            node start = eval(nArrayList[1], env);
                                 List<node> ret = new List<node>();
                                 if (start.value is int) {
-                                    int a = (int)eval(nArrayList[1]);
-                                    int last = (int)eval(nArrayList[2]);
-                                    int step = (int)eval(nArrayList[3]);
+                                    int a = (int)eval(nArrayList[1], env);
+                                    int last = (int)eval(nArrayList[2], env);
+                                    int step = (int)eval(nArrayList[3], env);
                                     if (step >= 0) {
                                         for (; a <= last; a += step) {
                                             ret.Add(new node(a));
@@ -1242,9 +1060,9 @@ namespace ParenSharp {
                                     }
                                 }
                                 else if (start.value is long) {
-                                    long a = (long)eval(nArrayList[1]);
-                                    long last = (long)eval(nArrayList[2]);
-                                    long step = (long)eval(nArrayList[3]);
+                                    long a = (long)eval(nArrayList[1], env);
+                                    long last = (long)eval(nArrayList[2], env);
+                                    long step = (long)eval(nArrayList[3], env);
                                     if (step >= 0) {
                                         for (; a <= last; a += step) {
                                             ret.Add(new node(a));
@@ -1257,9 +1075,9 @@ namespace ParenSharp {
                                     }
                                 }
                                 else {
-                                    double a = (double)eval(nArrayList[1]);
-                                    double last = (double)eval(nArrayList[2]);
-                                    double step = (double)eval(nArrayList[3]);
+                                    double a = (double)eval(nArrayList[1], env);
+                                    double last = (double)eval(nArrayList[2], env);
+                                    double step = (double)eval(nArrayList[3], env);
                                     if (step >= 0) {
                                         for (; a <= last; a += step) {
                                             ret.Add(new node(a));
@@ -1274,12 +1092,12 @@ namespace ParenSharp {
                                 return new node(ret);
                             }
                         case paren.builtin.NTH: { // (nth INDEX LIST)
-                                int i = (int)eval(nArrayList[1]);
-                                List<node> lst = eval(nArrayList[2]).arrayListValue();
+                            int i = (int)eval(nArrayList[1], env);
+                            List<node> lst = eval(nArrayList[2], env).arrayListValue();
                                 return lst[i];
                             }
                         case paren.builtin.LENGTH: { // (length LIST)
-                                List<node> lst = eval(nArrayList[1]).arrayListValue();
+                            List<node> lst = eval(nArrayList[1], env).arrayListValue();
                                 return new node(lst.Count);
                             }
                         case paren.builtin.BEGIN: { // (begin X ..)
@@ -1288,9 +1106,9 @@ namespace ParenSharp {
                                     return node_null;
                                 }
                                 for (int i = 1; i < last; i++) {
-                                    eval(nArrayList[i]);
+                                    eval(nArrayList[i], env);
                                 }
-                                return eval(nArrayList[last]);
+                                return eval(nArrayList[last], env);
                             }
                         case paren.builtin.DOT: {
                                 // Host interoperability
@@ -1303,14 +1121,14 @@ namespace ParenSharp {
                                         cls = Type.GetType(className);
                                     } // object's method e.g. (. "abc" length)
                                     else {
-                                        obj = eval(nArrayList[1]).value;
+                                        obj = eval(nArrayList[1], env).value;
                                         cls = obj.GetType();
                                     }
                                     Type[] parameterTypes = new Type[nArrayList.Count - 3];
                                     List<object> parameters = new List<object>();
                                     int last = nArrayList.Count - 1;
                                     for (int i = 3; i <= last; i++) {
-                                        node a = eval(nArrayList[i]);
+                                        node a = eval(nArrayList[i], env);
                                         object param = a.value;
                                         parameters.Add(param);
                                         Type paramClass;
@@ -1358,7 +1176,7 @@ namespace ParenSharp {
                                         cls = Type.GetType(className);
                                     } // object's method
                                     else {
-                                        obj = eval(nArrayList[1]).value;
+                                        obj = eval(nArrayList[1], env).value;
                                         cls = obj.GetType();
                                     }
                                     string fieldName = nArrayList[2].stringValue();
@@ -1385,11 +1203,11 @@ namespace ParenSharp {
                                         cls = Type.GetType(className);
                                     } // object's method
                                     else {
-                                        obj = eval(nArrayList[1]).value;
+                                        obj = eval(nArrayList[1], env).value;
                                         cls = obj.GetType();
                                     }
                                     string fieldName = nArrayList[2].stringValue();
-                                    object value = eval(nArrayList[3]).value;
+                                    object value = eval(nArrayList[3], env).value;
                                     System.Reflection.FieldInfo field = cls.GetField(fieldName);
                                     if (field == null) {
                                         cls.GetProperty(fieldName).SetValue(obj, value, null);
@@ -1419,7 +1237,7 @@ namespace ParenSharp {
                                     var parameters = new object[nArrayList.Count - 2];
                                     int last = nArrayList.Count - 1;
                                     for (int i = 2; i <= last; i++) {
-                                        node a = eval(nArrayList[i]);
+                                        node a = eval(nArrayList[i], env);
                                         object param = a.value;                                        
                                         parameters[i - 2] = param;
                                         Type paramClass;
@@ -1445,7 +1263,7 @@ namespace ParenSharp {
                                     if (i != 1) {
                                         Console.Write(" ");
                                     }
-                                    Console.Write(eval(nArrayList[i]).stringValue());
+                                    Console.Write(eval(nArrayList[i], env).stringValue());
                                 }
                                 return node_null;
                             }
@@ -1454,20 +1272,20 @@ namespace ParenSharp {
                                     if (i != 1) {
                                         Console.Write(" ");
                                     }
-                                    Console.Write(eval(nArrayList[i]).stringValue());
+                                    Console.Write(eval(nArrayList[i], env).stringValue());
                                 }
                                 Console.WriteLine();
                                 return node_null;
                             }
                         case paren.builtin.EXIT: { // (exit X)
                                 Console.WriteLine();
-                                Environment.Exit((int)eval(nArrayList[1]));
+                                Environment.Exit((int)eval(nArrayList[1], env));
                                 return node_null;
                             }
                         case paren.builtin.SYSTEM: { // (system "notepad" "a.txt") ; run external program
                                 List<string> args = new List<string>();
                                 for (int i = 1; i < nArrayList.Count; i++) {
-                                    args.Add(eval(nArrayList[i]).stringValue());
+                                    args.Add(eval(nArrayList[i], env).stringValue());
                                 }
                                 var psi = System.Diagnostics.Process.Start(args[0], string.Join(" ", args.Skip(1)));
                                 psi.WaitForExit();
@@ -1475,8 +1293,8 @@ namespace ParenSharp {
                             }
                         case paren.builtin.CONS: { // (cons X LST): Returns a new list where x is the first element and lst is the rest.
                                 //node x = new node(eval(nArrayList.get(1)).value);
-                                node x = eval(nArrayList[1]);
-                                List<node> lst = eval(nArrayList[2]).arrayListValue();
+                            node x = eval(nArrayList[1], env);
+                            List<node> lst = eval(nArrayList[2], env).arrayListValue();
                                 List<node> r = new List<node>();
                                 r.Add(x);
                                 foreach (node n2 in lst) {
@@ -1485,10 +1303,10 @@ namespace ParenSharp {
                                 return new node(r);
                             }
                         case paren.builtin.NULLP: { // (null? X): Returns true if X is null.
-                                return new node(eval(nArrayList[1]).value == null);
+                            return new node(eval(nArrayList[1], env).value == null);
                             }
                         case paren.builtin.CAST: { // (cast CLASS X): Returns type-hinted object.
-                                node x = eval(nArrayList[2]);
+                            node x = eval(nArrayList[2], env);
                                 try {
                                     x.clazz = Type.GetType(nArrayList[1].stringValue());
                                 }
@@ -1508,22 +1326,23 @@ namespace ParenSharp {
                 else {
                     if (func.value is fn) {
                         // anonymous function application. lexical scoping
-                        // (fn (ARGUMENT ..) BODY ..)
+                        // (fn (ARGUMENT ..) BODY ..)                	                	
                         fn f = (fn)func.value;
                         List<node> arg_syms = f.def[1].arrayListValue();
+                        environment local_env = new environment(f.env);
 
                         int len = arg_syms.Count;
                         for (int i = 0; i < len; i++) { // assign arguments
-                            string k = arg_syms[i].stringValue();
-                            node cn = compile(nArrayList[i + 1], f.env);
-                            node n2 = eval(cn);
-                            f.env.env[k] = n2;
+                            String k = arg_syms[i].stringValue();
+                            node n2 = eval(nArrayList[i + 1], env);
+                            local_env.env[k] = n2;
                         }
+
                         len = f.def.Count;
-                        for (int i = 2; i < len - 1; i++) { // body
-                            eval(compile(f.def[i], f.env));
+                        node ret = null;
+                        for (int i = 2; i < len; i++) { // body
+                            ret = eval(f.def[i], local_env);
                         }
-                        node ret = eval(compile(f.def[len - 1], f.env));
                         return ret;
                     }
                     else {
@@ -1541,7 +1360,7 @@ namespace ParenSharp {
             List<node> compiled = new List<node>();
             int last = lst.Count - 1;
             for (int i = 0; i <= last; i++) {
-                compiled.Add(compile(lst[i], global_env));
+                compiled.Add(compile(lst[i]));
             }
             return compiled;
         }
@@ -1550,10 +1369,11 @@ namespace ParenSharp {
             if (last < 0) {
                 return node_null;
             }
-            for (int i = 0; i < last; i++) {
-                eval(lst[i]);
+            node ret = null;
+            for (int i = 0; i <= last; i++) {
+                ret = eval(lst[i], global_env);
             }
-            return eval(lst[last]);
+            return ret;
         }
         internal node eval_string(string s) {
             try {
