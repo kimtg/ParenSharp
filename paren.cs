@@ -6,7 +6,7 @@ using System.Reflection;
 
 namespace ParenSharp {
     public class paren {
-        internal const string VERSION = "0.1.2";
+        internal const string VERSION = "0.1.3";
         internal paren() {
             init();
         }
@@ -166,7 +166,7 @@ namespace ParenSharp {
                     if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
                         emit();
                     }
-                    else if (c == ';') { // end-of-line comment
+                    else if (c == ';' || c == '#') { // end-of-line comment
                         emit();
                         do {
                             pos++;
@@ -272,7 +272,7 @@ namespace ParenSharp {
             return (new parser(tokenize(s))).parse();
         }
 
-        internal enum builtin { PLUS, MINUS, MUL, DIV, CARET, PERCENT, SQRT, INC, DEC, PLUSPLUS, MINUSMINUS, FLOOR, CEIL, LN, LOG10, E, PI, RAND, EQ, EQEQ, NOTEQ, LT, GT, LTE, GTE, ANDAND, OROR, NOT, IF, WHEN, FOR, WHILE, STRLEN, STRCAT, CHAR_AT, CHR, INT, DOUBLE, STRING, READ_STRING, TYPE, SET, EVAL, QUOTE, FN, LIST, APPLY, FOLD, MAP, FILTER, RANGE, NTH, LENGTH, BEGIN, DOT, DOTGET, DOTSET, NEW, PR, PRN, EXIT, SYSTEM, CONS, LONG, NULLP, CAST, DEFMACRO }
+        internal enum builtin { PLUS, MINUS, MUL, DIV, CARET, PERCENT, SQRT, INC, DEC, PLUSPLUS, MINUSMINUS, FLOOR, CEIL, LN, LOG10, E, PI, RAND, EQ, EQEQ, NOTEQ, LT, GT, LTE, GTE, ANDAND, OROR, NOT, IF, WHEN, FOR, WHILE, STRLEN, STRCAT, CHAR_AT, CHR, INT, DOUBLE, STRING, READ_STRING, TYPE, SET, EVAL, QUOTE, FN, LIST, APPLY, FOLD, MAP, FILTER, RANGE, NTH, LENGTH, BEGIN, DOT, DOTGET, DOTSET, NEW, PR, PRN, EXIT, SYSTEM, CONS, LONG, NULLP, CAST, DEFMACRO, READ_LINE, SLURP, SPIT }
 
         internal environment global_env = new environment(); // variables. compile-time
 
@@ -293,7 +293,6 @@ namespace ParenSharp {
             print_collection(global_env.env.Keys);
             Console.WriteLine("Macros:");
             print_collection(macros.Keys);
-            Console.WriteLine("Etc.:\n" + " (list) \"string\" ; end-of-line comment");
         }
 
         internal void init() {
@@ -367,6 +366,9 @@ namespace ParenSharp {
             global_env.env["null?"] = new node(builtin.NULLP);
             global_env.env["cast"] = new node(builtin.CAST);
             global_env.env["defmacro"] = new node(builtin.DEFMACRO);
+            global_env.env["read-line"] = new node(builtin.READ_LINE);
+            global_env.env["slurp"] = new node(builtin.SLURP);
+            global_env.env["spit"] = new node(builtin.SPIT);
             eval_string("(defmacro setfn (name ...) (set name (fn ...)))");
             eval_string("(defmacro defn (...) (setfn ...))");
         }
@@ -1317,6 +1319,19 @@ namespace ParenSharp {
                                 }
                                 return x;
                             }
+                        case paren.builtin.READ_LINE: { // (read-line)
+                            return new node(Console.ReadLine());
+                        }
+                        case paren.builtin.SLURP: { // (slurp FILENAME): extracts characters from fileName
+					        string filename = eval(nArrayList[1], env).stringValue();
+                            return new node(System.IO.File.ReadAllText(filename));
+                        }
+                        case paren.builtin.SPIT: { // (spit FILENAME STRING): Opposite of slurp. Writes str to fileName.
+                	        string filename = eval(nArrayList[1], env).stringValue();
+                	        string str = eval(nArrayList[2], env).stringValue();
+                            System.IO.File.WriteAllText(filename, str);
+                            return new node(str.Length);
+                        }
                         default: {
                                 Console.Error.WriteLine("Not implemented function: [" + func.value.ToString() + "]");
                                 return node_null;

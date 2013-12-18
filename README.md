@@ -16,18 +16,16 @@ OPTIONS:
 ## Reference ##
 ```
 Predefined Symbols:
- ! != % && * + ++ - -- .
- .get .set / < <= = == > >= E
- PI ^ apply begin cast ceil char-at chr cons dec
- defmacro double eval exit false filter floor fn fold for
+ - -- ! != % && * . .get .set
+ / ^ || + ++ < <= = == >
+ >= apply begin cast ceil char-at chr cons dec defmacro
+ double E eval exit false filter floor fn fold for
  if inc int length list ln log10 long map new
- nth null null? pr prn quote rand range read-string set
- sqrt strcat string strlen system true type when while ||
-
+ nth null null? PI pr prn quote rand range read-line
+ read-string set slurp spit sqrt strcat string strlen system true
+ type when while
 Macros:
  defn setfn
-Etc.:
- (list) "string" ; end-of-line comment
 ```
 
 ## Files ##
@@ -38,6 +36,12 @@ Etc.:
 ### Hello, World! ###
 ```
 (prn "Hello, World!")
+```
+
+### Comment ###
+```
+#!/usr/bin/ParenSharp.exe
+; comment
 ```
 
 ### Function ###
