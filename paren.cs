@@ -6,7 +6,7 @@ using System.Reflection;
 
 namespace ParenSharp {
     public class paren {
-        internal const string VERSION = "0.1.4";
+        internal const string VERSION = "0.1.5";
         internal paren() {
             init();
         }
@@ -89,12 +89,26 @@ namespace ParenSharp {
         internal static readonly node node_null = new node();
 
         internal class symbol {
-            internal string name;
-            internal symbol(string name) {
-                this.name = name;
+            public static Dictionary<string, int> symcode = new Dictionary<string, int>();
+            public static List<string> symname = new List<string>();
+            //internal string name;
+            public int code;
+            public static int ToCode(string name) {
+                int r;
+                if (!symcode.TryGetValue(name, out r)) {
+                    r = symcode.Count;
+                    symcode[name] = r;
+                    symname.Add(name);
+                }
+                return r;
             }
+
+            public symbol(string name) {
+                code = ToCode(name);
+            }
+
             public override string ToString() {
-                return name;
+                return symname[code];
             }
         }
 
@@ -115,7 +129,8 @@ namespace ParenSharp {
         }
 
         internal class environment {
-            internal Dictionary<string, node> env = new Dictionary<string, node>();
+            //internal Dictionary<string, node> env = new Dictionary<string, node>();
+            internal Dictionary<int, node> env = new Dictionary<int, node>();
             internal environment outer;
             internal environment() {
                 this.outer = null;
@@ -123,13 +138,13 @@ namespace ParenSharp {
             internal environment(environment outer) {
                 this.outer = outer;
             }
-            internal node get(string name) {                
+            internal node get(int code) {
                 node found;
-                if (env.TryGetValue(name, out found))
+                if (env.TryGetValue(code, out found))
                     return found;
                 else {
                     if (outer != null) {
-                        return outer.get(name);
+                        return outer.get(code);
                     }
                     else {
                         return null;
@@ -137,8 +152,8 @@ namespace ParenSharp {
                 }
             }
 
-            internal node set(string name, node v) {
-                return env[name] = v;
+            internal node set(int code, node v) {
+                return env[code] = v;
             }
         }
 
@@ -276,99 +291,95 @@ namespace ParenSharp {
 
         internal environment global_env = new environment(); // variables. compile-time
 
-        internal void print_collection(ICollection<string> coll) {
-            int i = 0;
-            foreach (string key in new SortedSet<string>(coll)) {
-                Console.Write(" " + key);
-                i++;
-                if (i % 10 == 0) {
-                    Console.WriteLine();
-                }
-            }
-            Console.WriteLine();
-        }
         internal void print_logo() {
             Console.WriteLine("Paren# " + VERSION + " (C) 2013 Kim, Taegyoon");
             Console.WriteLine("Predefined Symbols:");
-            print_collection(global_env.env.Keys);
+            foreach (var x in new SortedSet<string>(global_env.env.Keys.ToList().Select(x => symbol.symname[x]))) {
+                Console.Write(" " + x);
+            }
+            Console.WriteLine();
+
             Console.WriteLine("Macros:");
-            print_collection(macros.Keys);
+            foreach (var key in new SortedSet<string>(macros.Keys)) {
+                Console.Write(" " + key);
+            }
+            Console.WriteLine();
         }
 
         internal void init() {
-            global_env.env["true"] = node_true;
-            global_env.env["false"] = node_false;
-            global_env.env["E"] = new node(2.71828182845904523536);
-            global_env.env["PI"] = new node(3.14159265358979323846);
-            global_env.env["null"] = new node();
-            global_env.env["+"] = new node(builtin.PLUS);
-            global_env.env["-"] = new node(builtin.MINUS);
-            global_env.env["*"] = new node(builtin.MUL);
-            global_env.env["/"] = new node(builtin.DIV);
-            global_env.env["^"] = new node(builtin.CARET);
-            global_env.env["%"] = new node(builtin.PERCENT);
-            global_env.env["sqrt"] = new node(builtin.SQRT);
-            global_env.env["inc"] = new node(builtin.INC);
-            global_env.env["dec"] = new node(builtin.DEC);
-            global_env.env["++"] = new node(builtin.PLUSPLUS);
-            global_env.env["--"] = new node(builtin.MINUSMINUS);
-            global_env.env["floor"] = new node(builtin.FLOOR);
-            global_env.env["ceil"] = new node(builtin.CEIL);
-            global_env.env["ln"] = new node(builtin.LN);
-            global_env.env["log10"] = new node(builtin.LOG10);
-            global_env.env["rand"] = new node(builtin.RAND);
-            global_env.env["="] = new node(builtin.EQ);
-            global_env.env["=="] = new node(builtin.EQEQ);
-            global_env.env["!="] = new node(builtin.NOTEQ);
-            global_env.env["<"] = new node(builtin.LT);
-            global_env.env[">"] = new node(builtin.GT);
-            global_env.env["<="] = new node(builtin.LTE);
-            global_env.env[">="] = new node(builtin.GTE);
-            global_env.env["&&"] = new node(builtin.ANDAND);
-            global_env.env["||"] = new node(builtin.OROR);
-            global_env.env["!"] = new node(builtin.NOT);
-            global_env.env["if"] = new node(builtin.IF);
-            global_env.env["when"] = new node(builtin.WHEN);
-            global_env.env["for"] = new node(builtin.FOR);
-            global_env.env["while"] = new node(builtin.WHILE);
-            global_env.env["strlen"] = new node(builtin.STRLEN);
-            global_env.env["strcat"] = new node(builtin.STRCAT);
-            global_env.env["char-at"] = new node(builtin.CHAR_AT);
-            global_env.env["chr"] = new node(builtin.CHR);
-            global_env.env["int"] = new node(builtin.INT);
-            global_env.env["double"] = new node(builtin.DOUBLE);
-            global_env.env["string"] = new node(builtin.STRING);
-            global_env.env["read-string"] = new node(builtin.READ_STRING);
-            global_env.env["type"] = new node(builtin.TYPE);
-            global_env.env["eval"] = new node(builtin.EVAL);
-            global_env.env["quote"] = new node(builtin.QUOTE);
-            global_env.env["fn"] = new node(builtin.FN);
-            global_env.env["list"] = new node(builtin.LIST);
-            global_env.env["apply"] = new node(builtin.APPLY);
-            global_env.env["fold"] = new node(builtin.FOLD);
-            global_env.env["map"] = new node(builtin.MAP);
-            global_env.env["filter"] = new node(builtin.FILTER);
-            global_env.env["range"] = new node(builtin.RANGE);
-            global_env.env["nth"] = new node(builtin.NTH);
-            global_env.env["length"] = new node(builtin.LENGTH);
-            global_env.env["begin"] = new node(builtin.BEGIN);
-            global_env.env["."] = new node(builtin.DOT);
-            global_env.env[".get"] = new node(builtin.DOTGET);
-            global_env.env[".set"] = new node(builtin.DOTSET);
-            global_env.env["new"] = new node(builtin.NEW);
-            global_env.env["set"] = new node(builtin.SET);
-            global_env.env["pr"] = new node(builtin.PR);
-            global_env.env["prn"] = new node(builtin.PRN);
-            global_env.env["exit"] = new node(builtin.EXIT);
-            global_env.env["system"] = new node(builtin.SYSTEM);
-            global_env.env["cons"] = new node(builtin.CONS);
-            global_env.env["long"] = new node(builtin.LONG);
-            global_env.env["null?"] = new node(builtin.NULLP);
-            global_env.env["cast"] = new node(builtin.CAST);
-            global_env.env["defmacro"] = new node(builtin.DEFMACRO);
-            global_env.env["read-line"] = new node(builtin.READ_LINE);
-            global_env.env["slurp"] = new node(builtin.SLURP);
-            global_env.env["spit"] = new node(builtin.SPIT);
+            global_env.env[symbol.ToCode("true")] = node_true;
+            global_env.env[symbol.ToCode("false")] = node_false;
+            global_env.env[symbol.ToCode("E")] = new node(2.71828182845904523536);
+            global_env.env[symbol.ToCode("PI")] = new node(3.14159265358979323846);
+            global_env.env[symbol.ToCode("null")] = new node();
+            global_env.env[symbol.ToCode("+")] = new node(builtin.PLUS);
+            global_env.env[symbol.ToCode("-")] = new node(builtin.MINUS);
+            global_env.env[symbol.ToCode("*")] = new node(builtin.MUL);
+            global_env.env[symbol.ToCode("/")] = new node(builtin.DIV);
+            global_env.env[symbol.ToCode("^")] = new node(builtin.CARET);
+            global_env.env[symbol.ToCode("%")] = new node(builtin.PERCENT);
+            global_env.env[symbol.ToCode("sqrt")] = new node(builtin.SQRT);
+            global_env.env[symbol.ToCode("inc")] = new node(builtin.INC);
+            global_env.env[symbol.ToCode("dec")] = new node(builtin.DEC);
+            global_env.env[symbol.ToCode("++")] = new node(builtin.PLUSPLUS);
+            global_env.env[symbol.ToCode("--")] = new node(builtin.MINUSMINUS);
+            global_env.env[symbol.ToCode("floor")] = new node(builtin.FLOOR);
+            global_env.env[symbol.ToCode("ceil")] = new node(builtin.CEIL);
+            global_env.env[symbol.ToCode("ln")] = new node(builtin.LN);
+            global_env.env[symbol.ToCode("log10")] = new node(builtin.LOG10);
+            global_env.env[symbol.ToCode("rand")] = new node(builtin.RAND);
+            global_env.env[symbol.ToCode("=")] = new node(builtin.EQ);
+            global_env.env[symbol.ToCode("==")] = new node(builtin.EQEQ);
+            global_env.env[symbol.ToCode("!=")] = new node(builtin.NOTEQ);
+            global_env.env[symbol.ToCode("<")] = new node(builtin.LT);
+            global_env.env[symbol.ToCode(">")] = new node(builtin.GT);
+            global_env.env[symbol.ToCode("<=")] = new node(builtin.LTE);
+            global_env.env[symbol.ToCode(">=")] = new node(builtin.GTE);
+            global_env.env[symbol.ToCode("&&")] = new node(builtin.ANDAND);
+            global_env.env[symbol.ToCode("||")] = new node(builtin.OROR);
+            global_env.env[symbol.ToCode("!")] = new node(builtin.NOT);
+            global_env.env[symbol.ToCode("if")] = new node(builtin.IF);
+            global_env.env[symbol.ToCode("when")] = new node(builtin.WHEN);
+            global_env.env[symbol.ToCode("for")] = new node(builtin.FOR);
+            global_env.env[symbol.ToCode("while")] = new node(builtin.WHILE);
+            global_env.env[symbol.ToCode("strlen")] = new node(builtin.STRLEN);
+            global_env.env[symbol.ToCode("strcat")] = new node(builtin.STRCAT);
+            global_env.env[symbol.ToCode("char-at")] = new node(builtin.CHAR_AT);
+            global_env.env[symbol.ToCode("chr")] = new node(builtin.CHR);
+            global_env.env[symbol.ToCode("int")] = new node(builtin.INT);
+            global_env.env[symbol.ToCode("double")] = new node(builtin.DOUBLE);
+            global_env.env[symbol.ToCode("string")] = new node(builtin.STRING);
+            global_env.env[symbol.ToCode("read-string")] = new node(builtin.READ_STRING);
+            global_env.env[symbol.ToCode("type")] = new node(builtin.TYPE);
+            global_env.env[symbol.ToCode("eval")] = new node(builtin.EVAL);
+            global_env.env[symbol.ToCode("quote")] = new node(builtin.QUOTE);
+            global_env.env[symbol.ToCode("fn")] = new node(builtin.FN);
+            global_env.env[symbol.ToCode("list")] = new node(builtin.LIST);
+            global_env.env[symbol.ToCode("apply")] = new node(builtin.APPLY);
+            global_env.env[symbol.ToCode("fold")] = new node(builtin.FOLD);
+            global_env.env[symbol.ToCode("map")] = new node(builtin.MAP);
+            global_env.env[symbol.ToCode("filter")] = new node(builtin.FILTER);
+            global_env.env[symbol.ToCode("range")] = new node(builtin.RANGE);
+            global_env.env[symbol.ToCode("nth")] = new node(builtin.NTH);
+            global_env.env[symbol.ToCode("length")] = new node(builtin.LENGTH);
+            global_env.env[symbol.ToCode("begin")] = new node(builtin.BEGIN);
+            global_env.env[symbol.ToCode(".")] = new node(builtin.DOT);
+            global_env.env[symbol.ToCode(".get")] = new node(builtin.DOTGET);
+            global_env.env[symbol.ToCode(".set")] = new node(builtin.DOTSET);
+            global_env.env[symbol.ToCode("new")] = new node(builtin.NEW);
+            global_env.env[symbol.ToCode("set")] = new node(builtin.SET);
+            global_env.env[symbol.ToCode("pr")] = new node(builtin.PR);
+            global_env.env[symbol.ToCode("prn")] = new node(builtin.PRN);
+            global_env.env[symbol.ToCode("exit")] = new node(builtin.EXIT);
+            global_env.env[symbol.ToCode("system")] = new node(builtin.SYSTEM);
+            global_env.env[symbol.ToCode("cons")] = new node(builtin.CONS);
+            global_env.env[symbol.ToCode("long")] = new node(builtin.LONG);
+            global_env.env[symbol.ToCode("null?")] = new node(builtin.NULLP);
+            global_env.env[symbol.ToCode("cast")] = new node(builtin.CAST);
+            global_env.env[symbol.ToCode("defmacro")] = new node(builtin.DEFMACRO);
+            global_env.env[symbol.ToCode("read-line")] = new node(builtin.READ_LINE);
+            global_env.env[symbol.ToCode("slurp")] = new node(builtin.SLURP);
+            global_env.env[symbol.ToCode("spit")] = new node(builtin.SPIT);
             eval_string("(defmacro setfn (name ...) (set name (fn ...)))");
             eval_string("(defmacro defn (...) (setfn ...))");
         }
@@ -457,7 +468,7 @@ namespace ParenSharp {
 
         internal node eval(node n, environment env) {
     	    if (n.value is symbol) {
-    		    node r = env.get(n.ToString());
+                node r = env.get(((symbol)n.value).code);
     		    if (r == null) {
                     Console.Error.WriteLine("Unknown variable: " + n.ToString());
     			    return node_null;
@@ -633,7 +644,8 @@ namespace ParenSharp {
                                     return node_0;
                                 }
                                 //node n2 = nArrayList[1];
-                                node n2 = env.get(nArrayList[1].ToString());
+                                //node n2 = env.get(nArrayList[1].ToString());
+                                node n2 = env.get(((symbol)nArrayList[1].value).code);
                                 if (n2.value is int) {
                                     n2.value = (int)n2 + 1;
                                 }
@@ -651,7 +663,8 @@ namespace ParenSharp {
                                     return node_0;
                                 }
                                 //node n2 = nArrayList[1];
-                                node n2 = env.get(nArrayList[1].ToString());
+                                //node n2 = env.get(nArrayList[1].ToString());
+                                node n2 = env.get(((symbol)nArrayList[1].value).code);
                                 if (n2.value is int) {
                                     n2.value = (int)n2 - 1;
                                 }
@@ -681,7 +694,8 @@ namespace ParenSharp {
                         case paren.builtin.SET: { // (set SYMBOL VALUE)
                             node n2 = nArrayList[1];
                             node v = eval(nArrayList[2], env);
-                            env.set(n2.ToString(), v);
+                            //env.set(n2.ToString(), v);
+                            env.set(((symbol)n2.value).code, v);
                             return v;
                             }
                         case paren.builtin.EQ: { // (= X ..) short-circuit, Object.equals()
@@ -849,7 +863,8 @@ namespace ParenSharp {
                                     int step = (int)eval(nArrayList[4], env);
                                     int a = (int)start;
                                     //node na = nArrayList[1];
-                                    node na = env.set(nArrayList[1].ToString(), new node(a));
+                                    //node na = env.set(nArrayList[1].ToString(), new node(a));
+                                    node na = env.set(((symbol)nArrayList[1].value).code, new node(a));
                                     if (step >= 0) {
                                         for (; a <= last; a += step) {
                                             na.value = a;
@@ -871,7 +886,8 @@ namespace ParenSharp {
                                     long last = (long)eval(nArrayList[3], env);
                                     long step = (long)eval(nArrayList[4], env);
                                     long a = (long)start;
-                                    node na = env.set(nArrayList[1].ToString(), new node(a));
+                                    //node na = env.set(nArrayList[1].ToString(), new node(a));
+                                    node na = env.set(((symbol)nArrayList[1].value).code, new node(a));
                                     if (step >= 0) {
                                         for (; a <= last; a += step) {
                                             na.value = a;
@@ -893,7 +909,8 @@ namespace ParenSharp {
                                     double last = (double)eval(nArrayList[3], env);
                                     double step = (double)eval(nArrayList[4], env);
                                     double a = (double)start;
-                                    node na = env.set(nArrayList[1].ToString(), new node(a));
+                                    //node na = env.set(nArrayList[1].ToString(), new node(a));
+                                    node na = env.set(((symbol)nArrayList[1].value).code, new node(a));
                                     if (step >= 0) {
                                         for (; a <= last; a += step) {
                                             na.value = a;
@@ -1348,9 +1365,11 @@ namespace ParenSharp {
 
                         int len = arg_syms.Count;
                         for (int i = 0; i < len; i++) { // assign arguments
-                            String k = arg_syms[i].stringValue();
+                            //String k = arg_syms[i].stringValue();
+                            node k = arg_syms[i];
                             node n2 = eval(nArrayList[i + 1], env);
-                            local_env.env[k] = n2;
+                            //local_env.env[k] = n2;
+                            local_env.env[((symbol)k.value).code] = n2;
                         }
 
                         len = f.def.Count;
