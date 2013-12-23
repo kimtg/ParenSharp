@@ -6,7 +6,7 @@ using System.Reflection;
 
 namespace ParenSharp {
     public class paren {
-        internal const string VERSION = "0.1.5";
+        internal const string VERSION = "0.1.6";
         internal paren() {
             init();
         }
@@ -25,17 +25,17 @@ namespace ParenSharp {
                 r.clazz = this.clazz;
                 return r;
             }
-            internal int intValue() {
-                return (int)value;
+            internal int intValue() {                
+                return Convert.ToInt32(value);
             }
-            internal double doubleValue() {
-                return (double)value;
+            internal double doubleValue() {                
+                return Convert.ToDouble(value);
             }
             internal long longValue() {
-                return (long)value;
+                return Convert.ToInt64(value);
             }
             internal bool booleanValue() {
-                return (bool)value;
+                return Convert.ToBoolean(value);
             }
             internal string stringValue() {
                 if (value == null) {
@@ -441,7 +441,7 @@ namespace ParenSharp {
             if (n.value is List<node>) { // function (FUNCTION ARGUMENT ..)
                 List<node> nArrayList = n.arrayListValue();
                 if (nArrayList.Count == 0) {
-                    return node_null;
+                    return n;
                 }
                 node func = compile(nArrayList[0]);
                 if (func.value is symbol && func.ToString() == "defmacro") {
@@ -691,13 +691,16 @@ namespace ParenSharp {
                         case paren.builtin.RAND: { // (rand)                                
                                 return new node(new Random().NextDouble());
                             }
-                        case paren.builtin.SET: { // (set SYMBOL VALUE)
+                        case paren.builtin.SET: { // (set SYMBOL-OR-PLACE VALUE)
                             node n2 = nArrayList[1];
                             node v = eval(nArrayList[2], env);
-                            //env.set(n2.ToString(), v);
-                            env.set(((symbol)n2.value).code, v);
-                            return v;
+                            if (n2.value is symbol) {	                            
+	                            return env.set(((symbol)n2.value).code, v);
+                            } else {
+                    	        eval(n2, env).value = v.value;
+                    	        return v;
                             }
+                        }
                         case paren.builtin.EQ: { // (= X ..) short-circuit, Object.equals()
                             node first = eval(nArrayList[1], env);
                                 object firstv = first.value;
