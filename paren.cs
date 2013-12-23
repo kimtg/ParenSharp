@@ -6,7 +6,7 @@ using System.Reflection;
 
 namespace ParenSharp {
     public class paren {
-        internal const string VERSION = "0.1.6";
+        internal const string VERSION = "0.1.7";
         internal paren() {
             init();
         }
@@ -153,7 +153,7 @@ namespace ParenSharp {
             }
 
             internal node set(int code, node v) {
-                return env[code] = v;
+                return env[code] = (node)v.Clone();
             }
         }
 
@@ -1389,7 +1389,8 @@ namespace ParenSharp {
                 }
             }
             else {
-                return (node)n.Clone();
+                //return (node)n.Clone();
+                return n;
             }
         }
 
