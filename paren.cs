@@ -6,7 +6,7 @@ using System.Reflection;
 
 namespace ParenSharp {
     public class paren {
-        internal const string VERSION = "0.1.7";
+        internal const string VERSION = "0.1.8";
         internal paren() {
             init();
         }
@@ -87,6 +87,7 @@ namespace ParenSharp {
         internal static readonly node node_0 = new node(0);
         internal static readonly node node_1 = new node(1);
         internal static readonly node node_null = new node();
+        node node_quote;
 
         internal class symbol {
             public static Dictionary<string, int> symcode = new Dictionary<string, int>();
@@ -380,6 +381,7 @@ namespace ParenSharp {
             global_env.env[symbol.ToCode("read-line")] = new node(builtin.READ_LINE);
             global_env.env[symbol.ToCode("slurp")] = new node(builtin.SLURP);
             global_env.env[symbol.ToCode("spit")] = new node(builtin.SPIT);
+            node_quote = global_env.get(symbol.ToCode("quote"));
             eval_string("(defmacro setfn (name ...) (set name (fn ...)))");
             eval_string("(defmacro defn (...) (setfn ...))");
         }
@@ -435,6 +437,13 @@ namespace ParenSharp {
             else {
                 return n;
             }
+        }
+
+        node quote(node n) {
+            List<node> r = new List<node>();
+            r.Add(node_quote);
+            r.Add(n);
+            return new node(r);
         }
 
         internal node compile(node n) {
@@ -1027,8 +1036,8 @@ namespace ParenSharp {
                                 expr.Add(null); // first argument
                                 expr.Add(null); // second argument
                                 for (int i = 1; i < lst.Count; i++) {
-                                    expr[1] = acc;
-                                    expr[2] = lst[i];
+                                    expr[1] = quote(acc);
+                                    expr[2] = quote(lst[i]);
                                     acc = eval(new node(expr), env);
                                 }
                                 return acc;
@@ -1041,7 +1050,7 @@ namespace ParenSharp {
                                 expr.Add(f);
                                 expr.Add(null);
                                 for (int i = 0; i < lst.Count; i++) {
-                                    expr[1] = lst[i];
+                                    expr[1] = quote(lst[i]);
                                     acc.Add(eval(new node(expr), env));
                                 }
                                 return new node(acc);
@@ -1054,7 +1063,7 @@ namespace ParenSharp {
                                 expr.Add(f);
                                 expr.Add(null);
                                 for (int i = 0; i < lst.Count; i++) {
-                                    node item = lst[i];
+                                    node item = quote(lst[i]);
                                     expr[1] = item;
                                     node ret = eval(new node(expr), env);
                                     if ((bool)ret) {
