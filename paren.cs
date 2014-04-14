@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Reflection;
+using System.Threading;
 
 namespace ParenSharp {
     public class paren {
-        internal const string VERSION = "0.1.8";
+        internal const string VERSION = "0.2";
+
         internal paren() {
             init();
         }
@@ -288,7 +290,7 @@ namespace ParenSharp {
             return (new parser(tokenize(s))).parse();
         }
 
-        internal enum builtin { PLUS, MINUS, MUL, DIV, CARET, PERCENT, SQRT, INC, DEC, PLUSPLUS, MINUSMINUS, FLOOR, CEIL, LN, LOG10, RAND, EQ, EQEQ, NOTEQ, LT, GT, LTE, GTE, ANDAND, OROR, NOT, IF, WHEN, FOR, WHILE, STRLEN, STRCAT, CHAR_AT, CHR, INT, DOUBLE, STRING, READ_STRING, TYPE, SET, EVAL, QUOTE, FN, LIST, APPLY, FOLD, MAP, FILTER, RANGE, NTH, LENGTH, BEGIN, DOT, DOTGET, DOTSET, NEW, PR, PRN, EXIT, SYSTEM, CONS, LONG, NULLP, CAST, DEFMACRO, READ_LINE, SLURP, SPIT }
+        internal enum builtin { PLUS, MINUS, MUL, DIV, CARET, PERCENT, SQRT, INC, DEC, PLUSPLUS, MINUSMINUS, FLOOR, CEIL, LN, LOG10, RAND, EQ, EQEQ, NOTEQ, LT, GT, LTE, GTE, ANDAND, OROR, NOT, IF, WHEN, FOR, WHILE, STRLEN, STRCAT, CHAR_AT, CHR, INT, DOUBLE, STRING, READ_STRING, TYPE, SET, EVAL, QUOTE, FN, LIST, APPLY, FOLD, MAP, FILTER, RANGE, NTH, LENGTH, BEGIN, DOT, DOTGET, DOTSET, NEW, PR, PRN, EXIT, SYSTEM, CONS, LONG, NULLP, CAST, DEFMACRO, READ_LINE, SLURP, SPIT, THREAD }
 
         internal environment global_env = new environment(); // variables. compile-time
 
@@ -381,9 +383,11 @@ namespace ParenSharp {
             global_env.env[symbol.ToCode("read-line")] = new node(builtin.READ_LINE);
             global_env.env[symbol.ToCode("slurp")] = new node(builtin.SLURP);
             global_env.env[symbol.ToCode("spit")] = new node(builtin.SPIT);
+            global_env.env[symbol.ToCode("thread")] = new node(builtin.THREAD);
             node_quote = global_env.get(symbol.ToCode("quote"));
             eval_string("(defmacro setfn (name ...) (set name (fn ...)))");
             eval_string("(defmacro defn (...) (setfn ...))");
+            eval_string("(defmacro join (t) (. t Join))");
         }
         internal Dictionary<string, node[]> macros = new Dictionary<string, node[]>();
         internal node apply_macro(node body, Dictionary<string, node> vars) {
@@ -1147,8 +1151,9 @@ namespace ParenSharp {
                                 try {
                                     Type cls;
                                     object obj = null;
-                                    string className = nArrayList[1].stringValue();
-                                    if (nArrayList[1].value is symbol) { // class's static method e.g. (. System.Math Floor 1.5)
+                                    string className = nArrayList[1].stringValue();                                    
+                                    //if (nArrayList[1].value is symbol) { // class's static method e.g. (. System.Math Floor 1.5)
+                                    if (nArrayList[1].value is symbol && env.get(((symbol)nArrayList[1].value).code) == null) { // class's static method e.g. (. System.Math Floor 1.5)
                                         cls = Type.GetType(className);
                                     } // object's method e.g. (. "abc" length)
                                     else {
@@ -1203,9 +1208,10 @@ namespace ParenSharp {
                                     Type cls;
                                     object obj = null;
                                     string className = nArrayList[1].stringValue();
-                                    if (nArrayList[1].value is symbol) { // class's static field e.g. (.get System.Math PI)
+                                    //if (nArrayList[1].value is symbol) { // class's static field e.g. (.get System.Math PI)
+                                    if (nArrayList[1].value is symbol && env.get(((symbol)nArrayList[1].value).code) == null) { // class's static method e.g. (. System.Math Floor 1.5)
                                         cls = Type.GetType(className);
-                                    } // object's method
+                                    } // object's method. e.g. (.get "abc" Length)
                                     else {
                                         obj = eval(nArrayList[1], env).value;
                                         cls = obj.GetType();
@@ -1230,7 +1236,8 @@ namespace ParenSharp {
                                     Type cls;
                                     object obj = null;
                                     string className = nArrayList[1].stringValue();
-                                    if (nArrayList[1].value is symbol) { // class's static field e.g. (.get System.Math PI)
+                                    //if (nArrayList[1].value is symbol) { // class's static field e.g. (.get System.Math PI)
+                                    if (nArrayList[1].value is symbol && env.get(((symbol)nArrayList[1].value).code) == null) { // class's static method e.g. (. System.Math Floor 1.5)
                                         cls = Type.GetType(className);
                                     } // object's method
                                     else {
@@ -1360,6 +1367,12 @@ namespace ParenSharp {
                 	        string str = eval(nArrayList[2], env).stringValue();
                             System.IO.File.WriteAllText(filename, str);
                             return new node(str.Length);
+                        }
+                        case paren.builtin.THREAD: { // (thread EXPR ..): Creates new thread and starts it.
+                            var exprs = nArrayList.Skip(1).ToList();
+                            var t = new Thread(o => this.eval_all((List<node>)o));
+                            t.Start(exprs);
+                            return new node(t);
                         }
                         default: {
                                 Console.Error.WriteLine("Not implemented function: [" + func.value.ToString() + "]");

@@ -16,16 +16,9 @@ OPTIONS:
 ## Reference ##
 ```
 Predefined Symbols:
- - -- ! != % && * . .get .set
- / ^ || + ++ < <= = == >
- >= apply begin cast ceil char-at chr cons dec defmacro
- double E eval exit false filter floor fn fold for
- if inc int length list ln log10 long map new
- nth null null? PI pr prn quote rand range read-line
- read-string set slurp spit sqrt strcat string strlen system true
- type when while
+ - -- ! != % && * . .get .set / ^ || + ++ < <= = == > >= apply begin cast ceil char-at chr cons dec defmacro double E eval exit false filter floor fn fold for if inc int length list ln log10 long map new nth null null? PI pr prn quote rand range read-line read-string set slurp spit sqrt strcat string strlen system thread true type when while
 Macros:
- defn setfn
+ defn join setfn
 ```
 
 ## Files ##
@@ -110,6 +103,12 @@ True
 ```
 > (defmacro infix (a op ...) (op a ...)) (infix 3 + 4 5)
 12
+```
+
+### Thread ###
+```
+> (set t1 (thread (for i 1 10 1 (pr "" i)))) (set t2 (thread (for j 11 20 1 (pr "" j)))) (join t1) (join t2)
+ 1 2 3 4 5 6 11 12 13 14 15 16 17 18 7 8 9 10 19 20
 ```
 
 ### .Net interoperability (from Paren) ###
