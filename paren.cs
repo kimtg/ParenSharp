@@ -7,7 +7,7 @@ using System.Threading;
 
 namespace ParenSharp {
     public class paren {
-        internal const string VERSION = "0.2";
+        internal const string VERSION = "0.2.1";
 
         internal paren() {
             init();
@@ -1369,9 +1369,10 @@ namespace ParenSharp {
                             return new node(str.Length);
                         }
                         case paren.builtin.THREAD: { // (thread EXPR ..): Creates new thread and starts it.
-                            var exprs = nArrayList.Skip(1).ToList();
-                            var t = new Thread(o => this.eval_all((List<node>)o));
-                            t.Start(exprs);
+                            var t = new Thread(() => {
+                                for (int i = 1; i < nArrayList.Count; i++) eval(nArrayList[i], env);
+                            });
+                            t.Start();
                             return new node(t);
                         }
                         default: {
