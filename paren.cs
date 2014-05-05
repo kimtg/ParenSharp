@@ -7,7 +7,7 @@ using System.Threading;
 
 namespace ParenSharp {
     public class paren {
-        internal const string VERSION = "0.2.1";
+        internal const string VERSION = "0.3";
 
         internal paren() {
             init();
@@ -290,7 +290,7 @@ namespace ParenSharp {
             return (new parser(tokenize(s))).parse();
         }
 
-        internal enum builtin { PLUS, MINUS, MUL, DIV, CARET, PERCENT, SQRT, INC, DEC, PLUSPLUS, MINUSMINUS, FLOOR, CEIL, LN, LOG10, RAND, EQ, EQEQ, NOTEQ, LT, GT, LTE, GTE, ANDAND, OROR, NOT, IF, WHEN, FOR, WHILE, STRLEN, STRCAT, CHAR_AT, CHR, INT, DOUBLE, STRING, READ_STRING, TYPE, SET, EVAL, QUOTE, FN, LIST, APPLY, FOLD, MAP, FILTER, RANGE, NTH, LENGTH, BEGIN, DOT, DOTGET, DOTSET, NEW, PR, PRN, EXIT, SYSTEM, CONS, LONG, NULLP, CAST, DEFMACRO, READ_LINE, SLURP, SPIT, THREAD }
+        internal enum builtin { PLUS, MINUS, MUL, DIV, CARET, PERCENT, SQRT, INC, DEC, PLUSPLUS, MINUSMINUS, FLOOR, CEIL, LN, LOG10, RAND, EQ, EQEQ, NOTEQ, LT, GT, LTE, GTE, ANDAND, OROR, NOT, IF, WHEN, FOR, WHILE, STRLEN, STRCAT, CHAR_AT, CHR, INT, DOUBLE, STRING, READ_STRING, TYPE, SET, EVAL, QUOTE, FN, LIST, APPLY, FOLD, MAP, FILTER, RANGE, NTH, LENGTH, BEGIN, DOT, DOTGET, DOTSET, NEW, PR, PRN, EXIT, SYSTEM, CONS, LONG, NULLP, CAST, DEFMACRO, READ_LINE, SLURP, SPIT, THREAD, DEF }
 
         internal environment global_env = new environment(); // variables. compile-time
 
@@ -384,9 +384,10 @@ namespace ParenSharp {
             global_env.env[symbol.ToCode("slurp")] = new node(builtin.SLURP);
             global_env.env[symbol.ToCode("spit")] = new node(builtin.SPIT);
             global_env.env[symbol.ToCode("thread")] = new node(builtin.THREAD);
+            global_env.env[symbol.ToCode("def")] = new node(builtin.DEF);
             node_quote = global_env.get(symbol.ToCode("quote"));
-            eval_string("(defmacro setfn (name ...) (set name (fn ...)))");
-            eval_string("(defmacro defn (...) (setfn ...))");
+            eval_string("(defmacro setfn (name ...) (set name (fn ...)))");            
+            eval_string("(defmacro defn (name ...) (def name (fn ...)))");
             eval_string("(defmacro join (t) (. t Join))");
         }
         internal Dictionary<string, node[]> macros = new Dictionary<string, node[]>();
@@ -482,10 +483,10 @@ namespace ParenSharp {
         internal node eval(node n, environment env) {
     	    if (n.value is symbol) {
                 node r = env.get(((symbol)n.value).code);
-    		    if (r == null) {
-                    Console.Error.WriteLine("Unknown variable: " + n.ToString());
-    			    return node_null;
-    		    }
+                //if (r == null) {
+                //    Console.Error.WriteLine("Unknown variable: " + n.ToString());
+                //    return node_null;
+                //}
     		    return r;
     	    }
             else if (n.value is List<node>) { // function (FUNCTION ARGUMENT ..)
@@ -705,15 +706,20 @@ namespace ParenSharp {
                                 return new node(new Random().NextDouble());
                             }
                         case paren.builtin.SET: { // (set SYMBOL-OR-PLACE VALUE)
-                            node n2 = nArrayList[1];
-                            node v = eval(nArrayList[2], env);
-                            if (n2.value is symbol) {	                            
-	                            return env.set(((symbol)n2.value).code, v);
-                            } else {
-                    	        eval(n2, env).value = v.value;
-                    	        return v;
+                            node var = eval(nArrayList[1], env);
+                            node value = eval(nArrayList[2], env);
+                            if (var == null) // new variable
+                                return env.set(((symbol)nArrayList[1].value).code, value);
+                            else {
+                                var.value = value.value;
+                                return var;
                             }
                         }
+                        case paren.builtin.DEF: // (def SYMBOL VALUE) ; set in the current environment
+                            {
+                                node value = eval(nArrayList[2], env);
+                                return env.set(((symbol)nArrayList[1].value).code, value);
+                            }
                         case paren.builtin.EQ: { // (= X ..) short-circuit, Object.equals()
                             node first = eval(nArrayList[1], env);
                                 object firstv = first.value;
