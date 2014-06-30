@@ -7,7 +7,7 @@ using System.Threading;
 
 namespace ParenSharp {
     public class paren {
-        internal const string VERSION = "0.3";
+        internal const string VERSION = "0.3.1";
 
         internal paren() {
             init();
@@ -1489,7 +1489,8 @@ namespace ParenSharp {
                 }
                 catch (Exception e) {
                     Console.WriteLine(e.ToString());
-                    Console.Write(e.StackTrace);
+                    Console.WriteLine(e.StackTrace);
+                    code = "";
                 }
             }
         }
