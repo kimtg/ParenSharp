@@ -295,7 +295,7 @@ namespace ParenSharp {
         internal environment global_env = new environment(); // variables. compile-time
 
         internal void print_logo() {
-            Console.WriteLine("Paren# " + VERSION + " (C) 2013 Kim, Taegyoon");
+            Console.WriteLine("Paren# " + VERSION + " (C) 2013-2015 Kim, Taegyoon");
             Console.WriteLine("Predefined Symbols:");
             foreach (var x in new SortedSet<string>(global_env.env.Keys.ToList().Select(x => symbol.symname[x]))) {
                 Console.Write(" " + x);

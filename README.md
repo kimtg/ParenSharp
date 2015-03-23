@@ -1,6 +1,6 @@
 # Paren#: The Paren Programming Language written in C# #
 
-(C) 2013-2014 Kim, Taegyoon
+(C) 2013-2015 Kim, Taegyoon
 
 Paren is a dialect of Lisp. It is designed to be an embedded language. You can use .Net in your Paren program.
 
@@ -201,7 +201,7 @@ namespace test {
 
 ## License ##
 
-   Copyright 2013-2014 Kim, Taegyoon
+   Copyright 2013-2015 Kim, Taegyoon
 
    Licensed under the Apache License, Version 2.0 (the "License");
    you may not use this file except in compliance with the License.
