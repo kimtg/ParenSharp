@@ -7,7 +7,7 @@ using System.Threading;
 
 namespace ParenSharp {
     public class paren {
-        internal const string VERSION = "0.3.1";
+        internal const string VERSION = "0.3.2";
 
         internal paren() {
             init();
@@ -1203,7 +1203,7 @@ namespace ParenSharp {
                                 }
                                 catch (Exception e) {
                                     Console.WriteLine(e.ToString());
-                                    Console.Write(e.StackTrace);
+                                    Console.WriteLine(e.StackTrace);
                                     return node_null;
                                 }
                             }
@@ -1231,7 +1231,7 @@ namespace ParenSharp {
                                 }
                                 catch (Exception e) {
                                     Console.WriteLine(e.ToString());
-                                    Console.Write(e.StackTrace);
+                                    Console.WriteLine(e.StackTrace);
                                     return node_null;
                                 }
                             }
@@ -1263,7 +1263,7 @@ namespace ParenSharp {
                                 }
                                 catch (Exception e) {
                                     Console.WriteLine(e.ToString());
-                                    Console.Write(e.StackTrace);
+                                    Console.WriteLine(e.StackTrace);
                                     return node_null;
                                 }
                             }
@@ -1298,7 +1298,7 @@ namespace ParenSharp {
                                 }
                                 catch (Exception e) {
                                     Console.WriteLine(e.ToString());
-                                    Console.Write(e.StackTrace);
+                                    Console.WriteLine(e.StackTrace);
                                     return node_null;
                                 }
                             }
@@ -1357,7 +1357,7 @@ namespace ParenSharp {
                                 catch (Exception e) {
                                     // TODO Auto-generated catch block
                                     Console.WriteLine(e.ToString());
-                                    Console.Write(e.StackTrace);
+                                    Console.WriteLine(e.StackTrace);
                                 }
                                 return x;
                             }
