@@ -7,7 +7,7 @@ using System.Threading;
 
 namespace ParenSharp {
     public class paren {
-        internal const string VERSION = "0.3.2";
+        internal const string VERSION = "0.3.3";
 
         internal paren() {
             init();
@@ -1033,7 +1033,10 @@ namespace ParenSharp {
                                 expr.Add(f);
                                 List<node> lst = eval(nArrayList[2], env).arrayListValue();
                                 for (int i = 0; i < lst.Count; i++) {
-                                    expr.Add(lst[i]);
+                                    List<node> item = new List<node>();
+                                    item.Add(new node(new symbol("quote")));
+                                    item.Add(lst[i]);
+                                    expr.Add(new node(item));
                                 }
                                 return eval(new node(expr), env);
                             }
